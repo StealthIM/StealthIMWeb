@@ -473,7 +473,7 @@ async function callbackMsg(data) {
             content: data.data.msg[i].msg,
             timestamp: Number(data.data.msg[i].time),
             msgType: data.data.msg[i].type,
-            fileHash: data.data.msg[i].filehash,
+            fileHash: data.data.msg[i].hash,
             type: data.data.msg[i].type
         })
     }
