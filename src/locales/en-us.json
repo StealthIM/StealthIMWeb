@@ -146,5 +146,6 @@
     "mainPage.file.saveCancelled": "Save operation cancelled",
     "mainPage.file.saveFailed": "Failed to save file",
     "mainPage.file.noTask": "No Task",
-    "mainPage.group.close": "Close"
+    "mainPage.group.close": "Close",
+    "mainPage.dropFileToSend": "Drop files here to send"
 }

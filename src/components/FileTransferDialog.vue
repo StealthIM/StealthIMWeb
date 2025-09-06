@@ -59,6 +59,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Delete } from '@element-plus/icons-vue';
 import stim from 'stealthimjssdk';
+import { useFileTaskStore } from '../stores/fileTask'; // 导入文件任务状态管理
 
 
 function formatBytes(bytes) {
@@ -77,6 +78,7 @@ function formatBytes(bytes) {
 
 // i18n
 const { t } = useI18n();
+const fileTaskStore = useFileTaskStore(); // 初始化文件任务状态管理
 
 const format = (percentage) => `${percentage}%`
 
@@ -123,9 +125,9 @@ let taskIdCounter = 0;
  * @param {string} hash - 文件哈希
  */
 const upload = async (groupId, file = null) => {
-    if (!visible.value) {
-        visible.value = true;
-    }
+    // if (!visible.value) {
+    //     visible.value = true;
+    // }
     const taskId = taskIdCounter++;
     // 打开文件对话框
     if (!file) {
@@ -146,6 +148,7 @@ const upload = async (groupId, file = null) => {
         if (!fileObj) return;
         file = fileObj;
     }
+    console.log(file)
     // 获取文件名
     const fileName = file.name;
     // 获取文件大小
@@ -165,6 +168,7 @@ const upload = async (groupId, file = null) => {
         localpath: file.path
     });
     tasks[taskId] = newTask;
+    fileTaskStore.incrementTask(); // 增加未完成任务计数
     try {
         var ret = await stim.file.uploadFile(file, groupId, (stat) => {
             // console.log(stat);
@@ -185,10 +189,12 @@ const upload = async (groupId, file = null) => {
             newTask.value.hash = ret.data.hash;
             newTask.value.status = 'success';
             newTask.value.progress = 1;
+            fileTaskStore.decrementTask(); // 减少未完成任务计数
         } else {
             newTask.value.status = 'danger';
             newTask.value.progress = 1;
             newTask.value.message = ret.msg;
+            fileTaskStore.decrementTask(); // 减少未完成任务计数
         }
     } catch (e) {
         if (newTask.value.deleted) {
@@ -196,6 +202,7 @@ const upload = async (groupId, file = null) => {
         }
         newTask.value.status = 'danger';
         newTask.value.message = e.message;
+        fileTaskStore.decrementTask(); // 减少未完成任务计数
     }
 };
 
@@ -262,9 +269,9 @@ const getFileTypeOptions = (fileName) => {
  */
 const download = async (fileName, groupId, hash) => {
 
-    if (!visible.value) {
-        visible.value = true;
-    }
+    // if (!visible.value) {
+    //     visible.value = true;
+    // }
 
     if (!window.showSaveFilePicker) {
         ElMessage.error(t('mainPage.file.fsApiNotSupported'));
@@ -305,6 +312,7 @@ const download = async (fileName, groupId, hash) => {
         localpath: handle.name,
     })
     tasks[taskId] = newTask;
+    fileTaskStore.incrementTask(); // 增加未完成任务计数
 
     try {
 
@@ -322,10 +330,12 @@ const download = async (fileName, groupId, hash) => {
         if (ret.success) {
             newTask.value.status = 'success';
             newTask.value.progress = 1;
+            fileTaskStore.decrementTask(); // 减少未完成任务计数
         } else {
             newTask.value.status = 'danger';
             newTask.value.message = ret.msg;
             newTask.value.progress = 1;
+            fileTaskStore.decrementTask(); // 减少未完成任务计数
         }
     } catch (error) {
         if (newTask.value.deleted) {
@@ -364,6 +374,10 @@ const handleClose = () => {
 
 function deleteTask(taskID) {
     console.log(taskID, tasks[taskID])
+    // 如果任务在删除时仍未完成（非成功或失败状态），则减少未完成任务计数
+    if (tasks[taskID] && tasks[taskID].status !== 'success' && tasks[taskID].value.status !== 'danger') {
+        fileTaskStore.decrementTask();
+    }
     tasks[taskID].deleted = true;
     nextTick(() => {
         delete tasks[taskID];

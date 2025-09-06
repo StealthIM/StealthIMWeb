@@ -73,16 +73,16 @@
                     <ExtraScroll ref="extraScrollRef" v-if="isAppReady"
                         style="width: 100%; flex-grow: 1; min-height: 0;" :load-history="loadHistory"
                         :key="nowChooseGrp" @download-file="(filename, hash) => {
-                            fileboxRef.show(); nextTick(
+                            nextTick(
                                 () => { fileboxRef.download(filename, 0, hash) })
                         }"></ExtraScroll>
                     <!-- 引入重构后的输入卡片组件 -->
                     <div class="input-card-container">
                         <InputCard v-model:editorContent="editorContent" v-model:expandInput="expandInput"
                             :lightdarkStringReverse="lightdarkStringReverse" :is-sending="isSending"
-                            @send-message="handleSendMessage" @open-filebox="() => { fileboxRef.show() }" @upload-file="() => {
-                                fileboxRef.show(); nextTick(
-                                    () => { fileboxRef.upload(nowChooseGrp) })
+                            @send-message="handleSendMessage" @open-filebox="() => { fileboxRef.show() }" @upload-file="(file = null) => {
+                                nextTick(
+                                    () => { fileboxRef.upload(nowChooseGrp, file) })
                             }" v-if="nowChooseGrp != 0" />
                     </div>
                 </div>

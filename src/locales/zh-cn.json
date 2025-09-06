@@ -146,5 +146,6 @@
     "mainPage.file.saveCancelled": "保存操作已取消",
     "mainPage.file.saveFailed": "保存文件失败",
     "mainPage.file.noTask": "没有任务",
-    "mainPage.group.close": "关闭"
+    "mainPage.group.close": "关闭",
+    "mainPage.dropFileToSend": "拖拽文件到此处发送"
 }

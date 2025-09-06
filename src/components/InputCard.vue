@@ -1,6 +1,15 @@
 <template>
     <!-- 输入卡片容器 -->
-    <el-card :class="{ 'input-card': true, 'input-card-full': expandInput }" shadow="always">
+    <el-card :class="{ 'input-card': true, 'input-card-full': expandInput }" shadow="always"
+        @dragenter.prevent="handleDragEnter" @dragleave.prevent="handleDragLeave" @dragover.prevent="handleDragOver"
+        @drop.prevent="handleDrop">
+        <!-- 拖拽文件遮罩 -->
+        <div v-if="showDragOverlay" class="drag-overlay">
+            <el-icon :size="52" color="var(--el-color-primary)">
+                <DocumentAdd />
+            </el-icon>
+            <p>{{ $t('mainPage.dropFileToSend') }}</p>
+        </div>
         <!-- ACE Editor 编辑器实例 -->
         <v-ace-editor ref="aceEditorRef" class="input" v-model:value="editorContent" :lang="editorLang" :theme="theme"
             :options="options" width="100%" height="100%" />
@@ -18,8 +27,10 @@
             </el-tooltip>
             <!-- 文件盒子 -->
             <el-tooltip :content="$t('mainPage.fileBox')" placement="bottom" :effect="lightdarkStringReverse">
-                <el-button class="btntools" type="default" :icon="Files" size="small" text circle
-                    @click="openFilebox()" />
+                <el-badge is-dot :offset="[-6, 6]" class="item" :hidden="fileTaskStore.unfinishedTasks === 0">
+                    <el-button class="btntools" type="default" :icon="Files" size="small" text circle
+                        @click="openFilebox()" />
+                </el-badge>
             </el-tooltip>
             <!-- 发送文件 -->
             <el-tooltip :content="$t('mainPage.sendFile')" placement="bottom" :effect="lightdarkStringReverse">
@@ -43,6 +54,7 @@
 import { ref, onMounted } from 'vue';
 // 导入 Element Plus 图标
 import { ArrowUpBold, Files, DocumentAdd, PictureRounded } from '@element-plus/icons-vue'
+import { useFileTaskStore } from '../stores/fileTask'; // 导入文件任务状态管理
 
 // 导入 ACE Editor 相关
 import { VAceEditor } from 'vue3-ace-editor'
@@ -94,8 +106,8 @@ const emit = defineEmits(['sendMessage', 'openFilebox', 'uploadFile']);
 const openFilebox = function () {
     emit('openFilebox')
 }
-const uploadFile = function () {
-    emit('uploadFile')
+const uploadFile = function (file = null) {
+    emit('uploadFile', file)
 }
 
 
@@ -111,6 +123,44 @@ const handleSend = () => {
         return; // 如果正在发送或内容为空，则不执行任何操作
     }
     emit('sendMessage', editorContent.value);
+};
+
+// 拖拽相关状态
+const showDragOverlay = ref(false);
+const dragCounter = ref(0); // 新增：拖拽计数器
+
+// 拖拽事件处理
+const handleDragEnter = (event) => {
+    // 检查拖拽的数据类型是否包含文件
+    if (event.dataTransfer.types.includes('Files')) {
+        dragCounter.value++; // 进入时增加计数
+        showDragOverlay.value = true;
+    }
+};
+
+const handleDragLeave = () => {
+    dragCounter.value--; // 离开时减少计数
+    if (dragCounter.value === 0) { // 只有当计数为0时才隐藏遮罩
+        showDragOverlay.value = false;
+    }
+};
+
+const handleDragOver = (event) => {
+    event.preventDefault();
+
+};
+
+const handleDrop = (event) => {
+    event.preventDefault();
+    dragCounter.value = 0; // 拖放后重置计数器
+    showDragOverlay.value = false;
+
+    const files = event.dataTransfer.files;
+    if (files.length > 0) {
+        // 处理文件上传逻辑
+        // console.log('Dropped files:', files); // 移除旧的日志
+        uploadFile(files[0]); // 调用 uploadFile 方法发送第一个文件
+    }
 };
 
 // --- Lifecycle Hooks ---
@@ -177,6 +227,8 @@ const options = {
 
 // }
 
+const fileTaskStore = useFileTaskStore(); // 初始化文件任务状态管理
+
 </script>
 
 <style scoped>
@@ -241,6 +293,23 @@ const options = {
 .expandbtn-expand {
     transition: all .18s;
     transform: rotate(180deg);
+}
+
+/* 拖拽文件遮罩样式 */
+.drag-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--el-bg-color-overlay);
+    border-radius: 4px;
+    z-index: 10;
+    /* 确保在其他元素之上 */
 }
 
 .canvas {
