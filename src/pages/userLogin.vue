@@ -43,7 +43,27 @@
 
         <!-- 卡片底部插槽 -->
         <template #footer>
-            <div style="text-align: right;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <!-- 数据管理按钮 -->
+                <el-dropdown @command="handleDataManagementCommand" trigger="click">
+                    <el-button type="default">
+                        {{ $t('dataManagement.dataManagement') }}
+                        <el-icon class="el-icon--right">
+                            <arrow-down />
+                        </el-icon>
+                    </el-button>
+                    <template #dropdown>
+                        <el-dropdown-menu>
+                            <el-dropdown-item command="clearAllData">{{ $t('dataManagement.clearAllData')
+                            }}</el-dropdown-item>
+                            <el-dropdown-item command="exportData">{{ $t('dataManagement.exportData')
+                            }}</el-dropdown-item>
+                            <el-dropdown-item command="importData">{{ $t('dataManagement.importData')
+                            }}</el-dropdown-item>
+                        </el-dropdown-menu>
+                    </template>
+                </el-dropdown>
+
                 <!-- 登录/注册按钮 -->
                 <el-button type="primary" @click="handleLoginOrRegister()" :disabled="loaded" :loading="loading">{{
                     loginOrRegBtn
@@ -103,7 +123,8 @@ import { useI18n } from 'vue-i18n' // 国际化库
 import { useSettingsStore } from '@/stores/settings' // 自定义设置 Pinia Store
 import { useRoute, useRouter } from 'vue-router'; // Vue Router 相关 Hooks
 import { checkInit } from '../srv/srv' // 自定义服务函数
-import { ElMessage } from 'element-plus' // Element Plus 消息提示组件
+import { ElMessage, ElMessageBox } from 'element-plus' // Element Plus 消息提示组件
+import { ArrowDown } from '@element-plus/icons-vue' // Element Plus 图标
 import stim from 'stealthimjssdk' // 自定义 SDK
 import SettingsWidget from '@/components/SettingsWidget.vue'; // 导入新的设置挂件组件
 
@@ -307,6 +328,203 @@ const handleLoginOrRegister = async () => {
         // 捕获异步操作中的错误
         console.error("Login/Register error:", error);
         ElMessage.error(t('login.validationFailed')) // 提示表单验证或网络请求失败
+    }
+}
+
+/**
+ * @description 处理数据管理命令
+ * @param {string} command - 命令类型
+ */
+const handleDataManagementCommand = async (command) => {
+    switch (command) {
+        case 'clearAllData':
+            await handleClearAllData()
+            break
+        case 'exportData':
+            await handleExportData()
+            break
+        case 'importData':
+            await handleImportData()
+            break
+    }
+}
+
+/**
+ * @description 清除所有数据
+ */
+const handleClearAllData = async () => {
+    try {
+        // 确认对话框
+        await ElMessageBox.confirm(
+            t('dataManagement.clearConfirm'),
+            t('dataManagement.clearAllData'),
+            {
+                confirmButtonText: t('mainPage.userInfo.save'),
+                cancelButtonText: t('mainPage.userInfo.cancel'),
+                type: 'warning',
+            }
+        )
+
+        // 获取所有IndexedDB数据库名称
+        const databases = await window.indexedDB.databases()
+
+        // 删除所有IndexedDB数据库
+        for (const db of databases) {
+            if (db.name) {
+                window.indexedDB.deleteDatabase(db.name)
+            }
+        }
+
+        // 清除localStorage
+        localStorage.clear()
+
+        // 清除sessionStorage
+        sessionStorage.clear()
+
+        ElMessage.success(t('dataManagement.clearSuccess'))
+
+        // 刷新页面
+        setTimeout(() => {
+            window.location.reload()
+        }, 1000)
+
+    } catch (error) {
+        if (error !== 'cancel') {
+            console.error('Clear data error:', error)
+            ElMessage.error(error.message || t('dataManagement.importFailed'))
+        }
+    }
+}
+
+/**
+ * @description 导出数据
+ */
+const handleExportData = async () => {
+    try {
+        // 生成数据库名称
+        const dbName = `stim-${qry?.replace(/[\\/]/g, '-') || 'default'}`
+
+        // 打开IndexedDB数据库
+        const request = window.indexedDB.open(dbName)
+
+        request.onsuccess = (event) => {
+            const db = event.target.result
+
+            // 检查keyval表是否存在
+            if (!db.objectStoreNames.contains('keyval')) {
+                db.close()
+                ElMessage.warning(t('dataManagement.noDataToExport'))
+                return
+            }
+
+            const transaction = db.transaction(['keyval'], 'readonly')
+            const store = transaction.objectStore('keyval')
+            const getRequest = store.get('database')
+
+            getRequest.onsuccess = (e) => {
+                const data = e.target.result
+                if (!data) {
+                    ElMessage.warning(t('dataManagement.noDataToExport'))
+                    db.close()
+                    return
+                }
+
+                // 创建Blob并下载 - 正确处理二进制数据
+                const blob = new Blob([data], { type: 'application/octet-stream' })
+                const url = URL.createObjectURL(blob)
+                const a = document.createElement('a')
+                a.href = url
+                a.download = 'save.db'
+                document.body.appendChild(a)
+                a.click()
+                document.body.removeChild(a)
+                URL.revokeObjectURL(url)
+
+                ElMessage.success(t('dataManagement.exportSuccess'))
+                db.close()
+            }
+
+            getRequest.onerror = () => {
+                ElMessage.warning(t('dataManagement.noDataToExport'))
+                db.close()
+            }
+        }
+
+        request.onerror = () => {
+            ElMessage.warning(t('dataManagement.noDataToExport'))
+        }
+
+    } catch (error) {
+        console.error('Export data error:', error)
+        ElMessage.error(error.message || t('dataManagement.importFailed'))
+    }
+}
+
+/**
+ * @description 导入数据
+ */
+const handleImportData = async () => {
+    try {
+        // 创建文件输入元素
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.db'
+
+        input.onchange = async (e) => {
+            const file = e.target.files[0]
+            if (!file) return
+
+            try {
+                // 读取文件为ArrayBuffer
+                const arrayBuffer = await file.arrayBuffer()
+                const data = new Uint8Array(arrayBuffer)
+
+                // 生成数据库名称
+                const dbName = `stim-${qry?.replace(/[\\/]/g, '-') || 'default'}`
+
+                // 打开IndexedDB数据库
+                const request = window.indexedDB.open(dbName)
+
+                request.onsuccess = (event) => {
+                    const db = event.target.result
+
+                    // 创建keyval表（如果不存在）
+                    if (!db.objectStoreNames.contains('keyval')) {
+                        db.createObjectStore('keyval')
+                    }
+
+                    const transaction = db.transaction(['keyval'], 'readwrite')
+                    const store = transaction.objectStore('keyval')
+                    store.put(data, 'database')
+
+                    transaction.oncomplete = () => {
+                        ElMessage.success(t('dataManagement.importSuccess'))
+                        db.close()
+                        location.reload();
+                    }
+
+                    transaction.onerror = () => {
+                        ElMessage.error(t('dataManagement.importFailed'))
+                        db.close()
+                        location.reload();
+                    }
+                }
+
+                request.onerror = () => {
+                    ElMessage.error(t('dataManagement.importFailed'))
+                }
+
+            } catch (error) {
+                console.error('Import data error:', error)
+                ElMessage.error(t('dataManagement.importFailed'))
+            }
+        }
+
+        input.click()
+
+    } catch (error) {
+        console.error('Import data error:', error)
+        ElMessage.error(error.message || t('dataManagement.importFailed'))
     }
 }
 

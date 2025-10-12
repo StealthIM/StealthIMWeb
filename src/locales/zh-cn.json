@@ -147,5 +147,15 @@
     "mainPage.file.saveFailed": "保存文件失败",
     "mainPage.file.noTask": "没有任务",
     "mainPage.group.close": "关闭",
-    "mainPage.dropFileToSend": "拖拽文件到此处发送"
+    "mainPage.dropFileToSend": "拖拽文件到此处发送",
+    "dataManagement.dataManagement": "数据管理",
+    "dataManagement.clearAllData": "清除所有数据",
+    "dataManagement.exportData": "导出数据",
+    "dataManagement.importData": "导入数据",
+    "dataManagement.clearConfirm": "确定要清除所有数据吗？此操作将删除所有本地存储的数据并刷新页面。",
+    "dataManagement.clearSuccess": "数据清除成功",
+    "dataManagement.exportSuccess": "数据导出成功",
+    "dataManagement.importSuccess": "数据导入成功",
+    "dataManagement.importFailed": "数据导入失败",
+    "dataManagement.noDataToExport": "没有数据可导出"
 }
