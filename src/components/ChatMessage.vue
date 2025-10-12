@@ -26,6 +26,7 @@
                     :class="{ 'markdown-body-dark': isDark, 'markdown-body-light': !isDark }" v-html="renderedContent">
                 </div>
             </div>
+            <div class="message-space"></div>
         </div>
     </div>
 </template>
@@ -93,7 +94,7 @@ onMounted(() => {
     const resizeObserver = new ResizeObserver(() => {
         // 当组件的尺寸发生变化时，发出新的高度
         if (messageRef.value) {
-            emit('update:height', messageRef.value.offsetHeight + 16);
+            emit('update:height', messageRef.value, messageRef.value.offsetHeight + 16);
         }
     });
     calcAvatarColor(props.nickname)
@@ -128,7 +129,7 @@ const renderedContent = computed(() => {
 
 const downloadFile = () => {
     // TODO: 实现文件下载逻辑
-    console.log('Download: ', props.content, props.hash);
+    // console.log('Download: ', props.content, props.hash);
     emit('downloadFile', props.content, props.hash);
 };
 
@@ -150,7 +151,7 @@ const formattedTimestamp = computed(() => {
 <style scoped>
 .chat-message {
     display: flex;
-    margin-bottom: 16px;
+    /* margin-bottom: 16px; */
     align-items: flex-start;
 }
 
@@ -311,5 +312,9 @@ const formattedTimestamp = computed(() => {
 .file-size {
     font-size: 12px;
     color: var(--el-text-color-secondary);
+}
+
+.message-space {
+    height: 16px;
 }
 </style>

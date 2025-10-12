@@ -457,26 +457,28 @@ var changing = false
 var multichanging = false
 
 async function callbackMsg(data) {
+    // console.log("Callback msg", data)
     if (Number(data.groupid) !== nowChooseGrp.value) {
         return
     }
     var addMsgs = []
-    for (var i = 0; i < data.data.msg.length; i++) {
-        if (data.data.msg[i].type == 4 && data.data.msg[i].msg.length > 0 && data.data.msg[i].msg[0] == '.') {
+    for (var i = 0; i < data.data.length; i++) {
+        if (data.data[i].type == 4 && data.data[i].length > 0 && data.data[i].msg[0] == '.') {
             // 隐藏文件
             continue
         }
         addMsgs.push({
-            id: Number(data.data.msg[i].msgid),
-            sender: data.data.msg[i].username,
-            isSelf: data.data.msg[i].username === userName.value,
-            content: data.data.msg[i].msg,
-            timestamp: Number(data.data.msg[i].time),
-            msgType: data.data.msg[i].type,
-            fileHash: data.data.msg[i].hash,
-            type: data.data.msg[i].type
+            id: Number(data.data[i].msg_id),
+            sender: data.data[i].msg_sender,
+            isSelf: data.data[i].msg_sender === userName.value,
+            content: data.data[i].msg_content,
+            timestamp: Number(data.data[i].msg_msgTime),
+            msgType: data.data[i].msg_type,
+            fileHash: data.data[i].msg_fileHash,
+            type: data.data[i].msg_type
         })
     }
+    addMsgs = addMsgs.reverse()
     extraScrollRef.value.addNewMsgs(addMsgs);
     // if (grpid != nowChooseGrp.value) {
     //     return
@@ -534,11 +536,29 @@ const loadHistory = async (startid) => {
         if (nowChooseGrp.value === 0) {
             return []
         }
-        const endIndex = (startid === -1) ? 0 : startid;
-        var ret = await stim.message.searchMessage(nowChooseGrp.value, endIndex, 100, 0)
+        const endIndex = Number((Number(startid) === -1) ? 0 : Number(startid));
+        var retdata = await stim.message.searchMessage(nowChooseGrp.value, endIndex, 128, 0)
+        console.log("Load local history:", retdata, nowChooseGrp.value, endIndex)
+        var ret = retdata.data.msg
+
+        if (retdata.data.need_request || retdata.data.length == 0) {
+            var lastmsg = endIndex
+            if (ret.length > 0) {
+                lastmsg = ret[0].msg_id
+            }
+
+            var retremote = await stim.message.getHistory(nowChooseGrp.value, lastmsg)
+            if (!retremote.success) {
+                ElMessage.error('Load Failed!')
+            }
+            var retmsgs = retremote.data
+            console.log("Load remote history:", retremote)
+            ret.push(...retmsgs)
+
+        }
 
         var history = []
-        console.log(ret)
+        // console.log(ret)
 
         for (var i = 0; i < ret.length; i++) {
             if (ret[i].msg_type == 4 && ret[i].msg_content.length > 0 && ret[i].msg_content[0] == '.') {
@@ -566,9 +586,6 @@ const loadHistory = async (startid) => {
 };
 
 
-
-
-
 const userNickName = ref('')
 const userName = ref('')
 
@@ -593,8 +610,6 @@ var userinfo = {}
 var loading = null
 async function initializeApplication() {
     // 显示加载动画
-
-
     try {
         // 等待直到 checkInit 返回 true，表示初始化完成
         await new Promise(resolve => {

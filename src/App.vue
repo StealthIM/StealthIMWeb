@@ -2,8 +2,8 @@
     <el-config-provider :locale="elementPlusLocale">
         <router-view></router-view>
     </el-config-provider>
-    <span class="version-text">StealthIMWeb v0.0.1-1</span>
-    <span class="version-text-second">JSSDK v0.0.23</span>
+    <span class="version-text">StealthIMWeb v0.0.2-1</span>
+    <span class="version-text-second">JSSDK v0.1.1</span>
 </template>
 
 <script setup>

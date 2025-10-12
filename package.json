@@ -10,16 +10,14 @@
     "lint": "eslint . --fix"
   },
   "dependencies": {
+    "stealthimjssdk": "^0.1.1",
     "@element-plus/icons-vue": "^2.3.1",
-    "@monaco-editor/loader": "^1.5.0",
+    "@tanstack/vue-virtual": "^3.13.12",
     "ace-builds": "^1.43.2",
     "element-plus": "^2.10.4",
     "github-markdown-css": "^5.8.1",
     "markdown-it": "^14.1.0",
-    "marked": "^16.1.2",
-    "monaco-editor": "^0.52.2",
     "pinia": "^3.0.3",
-    "stealthimjssdk": "^0.0.23",
     "unplugin-auto-import": "^19.3.0",
     "unplugin-vue-components": "^28.8.0",
     "vue": "^3.5.17",

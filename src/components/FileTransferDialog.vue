@@ -148,7 +148,7 @@ const upload = async (groupId, file = null) => {
         if (!fileObj) return;
         file = fileObj;
     }
-    console.log(file)
+    // console.log(file)
     // 获取文件名
     const fileName = file.name;
     // 获取文件大小
@@ -373,7 +373,7 @@ const handleClose = () => {
 };
 
 function deleteTask(taskID) {
-    console.log(taskID, tasks[taskID])
+    // console.log(taskID, tasks[taskID])
     // 如果任务在删除时仍未完成（非成功或失败状态），则减少未完成任务计数
     if (tasks[taskID] && tasks[taskID].status !== 'success' && tasks[taskID].value.status !== 'danger') {
         fileTaskStore.decrementTask();

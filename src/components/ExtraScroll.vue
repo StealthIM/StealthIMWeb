@@ -1,65 +1,177 @@
 <template>
-    <!-- 使用 ElScrollbar 组件作为滚动容器 -->
-    <el-scrollbar ref="scrollbarRef" @scroll="handleElScroll">
-        <!-- 撑开总高度的元素，用于生成原生滚动条 -->
-        <div class="scroll-sizer" :style="{ height: (totalHeight + TOP_PADDING + BOTTOM_PADDING) + 'px' }"></div>
-        <!-- 实际渲染内容的容器，通过 transform 实现滚动效果 -->
-        <div class="scroll-content" :style="{ top: (topSpaceHeight + TOP_PADDING) + 'px' }">
-            <chat-message v-for="msgItem in showMessagesNow" :key="msgItem.id" :nickname="msgItem.sender"
-                :content="msgItem.content" :is-self="msgItem.isSelf" :timestamp="msgItem.timestamp" :type="msgItem.type"
-                :hash="msgItem.fileHash" @update:height="newHeight => UpdateElemHeight(msgItem.id, newHeight)"
-                @download-file="(name, hash) => { emit('download-file', name, hash) }"></chat-message>
-        </div>
-        <div class="scroll-content-precalc">
-            <chat-message v-for="msgItemPre in showMessagesPreCalc" :key="msgItemPre.id" :nickname="msgItemPre.sender"
-                :content="msgItemPre.content" :is-self="msgItemPre.isSelf" :timestamp="msgItemPre.timestamp"
-                :type="msgItemPre.type" :hash="msgItemPre.fileHash"
-                @update:height="newHeight => PreUpdateElemHeight(msgItemPre.id, newHeight)"></chat-message>
+    <el-scrollbar ref="parentRef" style="height: 100%; width: 100%; overflow-y: auto; contain: strict"
+        @scroll="barScroll">
+        <div :style="{
+            height: `${totalSize}px`,
+            width: '100%',
+            position: 'relative',
+        }">
+            <div :style="{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRows[0]?.start ?? 0}px)`,
+            }">
+                <!-- <div v-for="virtualRow in virtualRows" :key="Number(virtualRow.key)" :data-index="virtualRow.index"
+                    :ref="measureElement">
+                    <div style="padding: 10px 0">
+                        <div>Row {{ virtualRow.index }}</div>
+                        <div>{{ fullMessages[virtualRow.index] }}</div>
+                    </div>
+                </div> -->
+                <chat-message v-for="virtualItem in virtualRows" :key="fullMessages[virtualItem.index]?.id"
+                    :nickname="fullMessages[virtualItem.index]?.sender"
+                    :content="fullMessages[virtualItem.index]?.content"
+                    :is-self="fullMessages[virtualItem.index]?.isSelf"
+                    :timestamp="fullMessages[virtualItem.index]?.timestamp"
+                    :type="fullMessages[virtualItem.index]?.type" :hash="fullMessages[virtualItem.index]?.fileHash"
+                    :data-index="virtualItem.index" :ref="measureElement"
+                    @download-file="(name, hash) => { emit('downloadFile', name, hash) }"
+                    @update:height="(height) => handleHeightUpdate(virtualItem.index, height)">
+                </chat-message>
+            </div>
         </div>
     </el-scrollbar>
+    <!-- </div> -->
 </template>
-
-<style scoped>
-:deep(.el-scrollbar__view) {
-    position: relative;
-    /* 为内部绝对定位元素提供基准 */
-}
-
-.scroll-sizer {
-    width: 1px;
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: -1;
-    /* 置于内容下方，不影响交互 */
-}
-
-.scroll-content {
-    position: absolute;
-    /* 相对于容器进行定位 */
-    top: 0;
-    left: 0;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.scroll-content-precalc {
-    position: absolute;
-    /* 相对于容器进行定位 */
-    top: 0;
-    left: 0;
-    width: 100%;
-    box-sizing: border-box;
-    z-index: -2;
-    visibility: hidden;
-}
-</style>
 
 <script setup>
 import ChatMessage from '@/components/ChatMessage.vue';
-import { ref, onMounted, reactive, nextTick } from 'vue';
-import { ElScrollbar } from 'element-plus'; // 导入 ElScrollbar
+import { ref, computed, onMounted, nextTick } from 'vue'
+import { useVirtualizer } from '@tanstack/vue-virtual'
 
+const emit = defineEmits(['downloadFile']);
+const fullMessages = ref([])
+
+const parentRef = ref(null)
+
+const TOP_PADDING = ref(64);    // 顶部空隙
+const BOTTOM_PADDING = ref(190); // 底部空隙
+
+// 添加动态高度估计函数
+const estimateSize = () => {
+    // 默认估计高度，实际高度会在measureElement中更新
+    return 80
+}
+
+const rowVirtualizer = useVirtualizer(
+    computed(() => {
+        return {
+            count: fullMessages.value.length,
+            getScrollElement: () => parentRef.value?.wrapRef,
+            estimateSize: estimateSize,
+            paddingStart: TOP_PADDING.value,
+            paddingEnd: BOTTOM_PADDING.value,
+            overscan: 20 // 增加overscan减少滚动时的闪烁
+        }
+    })
+)
+
+const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
+
+const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
+
+
+var atBottom = true
+// 处理ChatMessage高度更新
+const handleHeightUpdate = (val, el) => {
+    // 重新计算虚拟滚动范围
+    rowVirtualizer.value.measureElement(el)
+    rowVirtualizer.value.calculateRange()
+    // 滚动到底部
+    nextTick(() => {
+        if (atBottom) {
+            parentRef.value?.wrapRef?.scrollTo({
+                top: totalSize.value - parentRef.value?.wrapRef?.clientHeight
+            })
+        }
+    })
+    // 判断是否滚动到底部
+    // const scrollElement = parentRef.value?.wrapRef;
+    // if (!scrollElement) {
+    //     return;
+    // }
+    // console.log(scrollElement.scrollHeight, scrollElement.scrollTop, scrollElement.clientHeight)
+    // const isAtBottom = scrollElement.scrollTop + scrollElement.clientHeight >= scrollElement.scrollHeight - 10;
+    // if (isAtBottom) {
+    //     // 获取原始高度
+    //     var originalHeight = heightCache.get(val);
+    //     // 找不到使用默认
+    //     if (originalHeight == undefined) {
+    //         originalHeight = estimateSize();
+    //     }
+    //     // 计算差值
+    //     var diff = measureElement(el) - originalHeight;
+    //     // 滚动到底部
+    //     scrollElement.scrollTop += diff;
+    // }
+}
+
+// 元素高度测量函数
+const measureElement = (el) => {
+    if (!el) return;
+
+    // 如果是 Vue 组件实例，获取其根 DOM 元素
+    const domElement = el.$el || el;
+    rowVirtualizer.value.measureElement(domElement);
+}
+
+// 最老的消息 ID
+const oldestMsgId = ref(-1);
+
+// 二分查找函数，找到第一个大于等于目标ID的位置
+function findInsertPosition(arr, targetId) {
+    let left = 0;
+    let right = arr.length - 1;
+
+    while (left <= right) {
+        const mid = Math.floor((left + right) / 2);
+        if (arr[mid].id === targetId) {
+            return mid; // 找到相同ID，返回该位置
+        } else if (arr[mid].id < targetId) {
+            left = mid + 1;
+        } else {
+            right = mid - 1;
+        }
+    }
+
+    return left; // 返回应该插入的位置
+}
+
+// Expose
+function addNewMsgs(msgs) {
+    for (let msg of msgs) {
+        const id = msg.id;
+
+        // 使用二分查找确定插入位置
+        const insertIndex = findInsertPosition(fullMessages.value, id);
+        const found = insertIndex < fullMessages.value.length && fullMessages.value[insertIndex].id === id;
+
+        if (found) {
+            // 替换现有消息
+            fullMessages.value[insertIndex] = msg;
+        } else {
+            // 在正确位置插入新消息
+            fullMessages.value.splice(insertIndex, 0, msg);
+        }
+
+        // 更新oldestMsgId
+        if (oldestMsgId.value === -1 || id < oldestMsgId.value) {
+            oldestMsgId.value = id;
+        }
+    }
+
+
+    // 不需要手动调用 measure()，因为 measureElement 会自动处理
+}
+
+defineExpose({
+    addNewMsgs,
+})
+
+const needLoad = ref(true);
+const loadingMsg = ref(false);
 const props = defineProps({
     /**
      * @description 异步加载历史消息的回调函数
@@ -70,224 +182,115 @@ const props = defineProps({
         required: true
     },
 });
-
-const PRELOAD_UP_COUNT = 20; // 向上预加载数量
-const PRELOAD_DOWN_COUNT = 20; // 向下预加载数量
-const PRECALC_UP_COUNT = 50; // 向上预计算数量
-const PRECALC_DOWN_COUNT = 50; // 向下预计算数量
-const TOP_PADDING = ref(64); // 顶部空隙
-const BOTTOM_PADDING = ref(190); // 底部空隙
-const PRELOAD_HEIGHT = 0; // 预加载的高度
-
-const scrollbarRef = ref(null); // ElScrollbar 组件的引用
-const isLoadingHistory = ref(false); // 是否正在加载历史消息
-const totalHeight = ref(0); // 项目的理论总高度
-const topSpaceHeight = ref(0); // 顶部空隙高度
-
-const allMessages = reactive([]); // 存储所有消息
-const messagesHeightCache = {}; // 存储消息对应的高度缓存
-
-const showMessagesNow = ref([]); // 当前显示的消息
-const showMessagesPreCalc = ref([]); // 预计算的消息
-
-const emit = defineEmits(['downloadFile']);
-
-const scrollbarValMirror = ref(0)
-/* 如 {
-    id: 1,
-    body: ...
-} */
-
-function max(a, b) {
-    return a > b ? a : b;
-}
-function min(a, b) {
-    return a < b ? a : b;
-}
-function defaultVal(a, def) {
-    if (typeof a == "undefined") {
-        return def;
-    }
-    return a;
-}
-
-function getWindowHeight() {
-    return scrollbarRef.value?.wrapRef.clientHeight;
-}
-function getScrollHeight() {
-    // console.log(scrollbarRef.value?.wrapRef.scrollTop - TOP_PADDING.value, totalHeight.value - getWindowHeight())
-    return min(max(scrollbarValMirror.value - TOP_PADDING.value, 0), totalHeight.value - getWindowHeight());
-}
-function showMsg() {
-    if (allMessages.length == 0) {
-        return
-    }
-    var baseElemID = 0;
-    var baseHeight = 0;
-    for (var i = 0; i < allMessages.length; i++) {
-        baseHeight += defaultVal(messagesHeightCache[allMessages[i]?.id], PRELOAD_HEIGHT);
-        if (baseHeight > getScrollHeight()) {
-            baseElemID = i;
-            break;
-        }
-    }
-
-    // 计算msgid的起点和终点
-    var start = max(baseElemID - PRELOAD_UP_COUNT, 0);
-    for (i = baseElemID; i >= start; i--) {
-        baseHeight -= defaultVal(messagesHeightCache[allMessages[i]?.id], PRELOAD_HEIGHT);
-    }
-    var end = min(baseElemID + PRELOAD_DOWN_COUNT, allMessages.length - 1);
-    // console.log(start, end)
-
-    var newShowMessages = [];
-    for (i = start; i <= end; i++) {
-        newShowMessages.push(allMessages[i]);
-    }
-
-
-    var startCalc = max(baseElemID - PRECALC_UP_COUNT, 0);
-    var endCalc = min(baseElemID + PRECALC_DOWN_COUNT, allMessages.length - 1);
-    var msgid, idx;
-    var newPreShowMessages = [];
-    for (i = startCalc; i <= start; i++) {
-        if (messagesHeightCache[allMessages[i]]) {
-            continue;
-        }
-        // 查找判断
-        msgid = allMessages[i].id
-        idx = newPreShowMessages.findIndex((msg) => msg.id == msgid)
-        if (idx != -1) {
-            continue;
-        }
-        newPreShowMessages.push(allMessages[i]);
-    }
-    for (i = end; i <= endCalc; i++) {
-        if (messagesHeightCache[allMessages[i]]) {
-            continue;
-        }
-        // 查找判断
-        msgid = allMessages[i].id
-        idx = newPreShowMessages.findIndex((msg) => msg.id == msgid)
-        if (idx != -1) {
-            continue;
-        }
-        newPreShowMessages.push(allMessages[i]);
-    }
-
-
-    showMessagesNow.value = newShowMessages;
-    showMessagesPreCalc.value = newPreShowMessages;
-    nextTick(() => {
-        topSpaceHeight.value = baseHeight;
-    });
-}
-
-var scrollToBottomFlag = false
-var updateLock = false;
-var totalScrollDiff = 0
-function updateInNewTick() {
-    if (updateLock) {
-        return;
-    }
-    updateLock = true;
-    nextTick(() => {
-        updateLock = false;
-        showMsg();
-        if (totalScrollDiff != 0) {
-            scrollbarValMirror.value += totalScrollDiff;
-            scrollbarRef.value.setScrollTop(scrollbarValMirror.value);
-            totalScrollDiff = 0
-        }
-        if (scrollToBottomFlag) {
-            scrollToBottomFlag = false;
-            scrollToBottom();
-        }
-    })
-}
-
-
-function UpdateElemHeight(msgid, newHeight) {
-    var valuediff = 0
-    valuediff += newHeight
-    if (messagesHeightCache[msgid]) {
-        valuediff -= messagesHeightCache[msgid];
-    }
-    messagesHeightCache[msgid] = newHeight;
-    totalHeight.value += valuediff;
-    totalScrollDiff += valuediff;
-    updateInNewTick();
-}
-function PreUpdateElemHeight(msgid, newHeight) {
-    UpdateElemHeight(msgid, newHeight);
-    showMessagesPreCalc.value.splice(showMessagesPreCalc.value.findIndex((msg) => msg.id == msgid), 1);
-}
-
-function addNewMsgs(msg) {
-    // msg是list
-    allMessages.push(...msg);
-    if (getScrollHeight() + getWindowHeight() > totalHeight.value) {
-        scrollToBottomFlag = true;
-    }
-    updateInNewTick();
-}
-
 async function handleLoadHistory() {
-    if (isLoadingHistory.value) {
+    if (!needLoad.value) { // 无需加载，最后一条消息
         return;
     }
-    isLoadingHistory.value = true;
-    var addHistory = await props.loadHistory(defaultVal(allMessages[0]?.id, -1))
-    for (var i = addHistory.length - 1; i >= 0; i--) {
-        allMessages.unshift(addHistory[i]);
-        messagesHeightCache[addHistory[i].id] = PRELOAD_HEIGHT;
+
+    // 锁
+    if (loadingMsg.value) {
+        return;
+    }
+    loadingMsg.value = true;
+
+    const messages = await props.loadHistory(oldestMsgId.value);
+    // console.log("xxxx", oldestMsgId.value, messages)
+    if (messages.length > 0) {
+        // 获取老消息ID
+        const oldestMsgId = messages[messages.length - 1].id;
+        addNewMsgs(messages);
+        // setTimeout(() => {
+        // 找出 oldestMsgId 的 index
+        const index = fullMessages.value.findIndex(msg => msg.id === oldestMsgId);
+        // 调用虚拟滚动条滚动到元素
+        rowVirtualizer.value.scrollToIndex(index, { align: 'start' })
+        // }, 0)
+        // console.log("yyyy", fullMessages.value)
+    } else {
+        needLoad.value = false;
     }
 
-    showMsg();
-
-    // var nowScrollHeight = totalHeight.value;
-    // var oldScrollVal = getScrollHeight()
-
-    // await new Promise(resolve => {
-    //     nextTick(() => {
-    //         resolve();
-    //     })
-    // })
-    // await new Promise(resolve => {
-    //     nextTick(() => {
-    //         resolve();
-    //     })
-    // })
-
-    // var diffHeight = getScrollHeight() - nowScrollHeight;
-    // scrollbarRef.value.setScrollTop(oldScrollVal + diffHeight);
-    isLoadingHistory.value = false;
+    // 解锁
+    loadingMsg.value = false;
 }
 
+// 添加滚动到顶部时触发加载的功能
+// const handleScroll = async () => {
+//     const scrollElement = parentRef.value?.wrapRef;
+//     if (!scrollElement || loadingMsg.value || !needLoad.value) {
+//         return;
+//     }
 
+//     // 检查是否滚动到顶部附近（距离顶部50px以内）
+//     const scrollTop = scrollElement.scrollTop;
+//     if (scrollTop <= 50) {
+//         // 记录当前滚动位置和虚拟滚动状态
+//         const currentVirtualStart = virtualRows.value[0]?.start || 0;
+//         const currentScrollTop = scrollTop;
 
-function scrollToBottom() {
-    // if (scrollbarRef.value) {
-    //     scrollbarRef.value.setScrollTop(totalHeight.value + 999999999);
-    //     showMsg();
-    // }
-}
+//         // 加载历史消息
+//         await handleLoadHistory();
 
-function handleElScroll() {
-    scrollbarValMirror.value = scrollbarRef.value?.wrapRef.scrollTop;
-    showMsg();
-    // 加载历史
-    if (getScrollHeight() <= getWindowHeight() / 2 && totalHeight.value > getWindowHeight()) {
-        handleLoadHistory();
-    }
-}
+//         // 加载完成后，调整滚动位置以保持视图稳定
+//         nextTick(() => {
+//             if (scrollElement) {
+//                 // 计算新的虚拟滚动起始位置
+//                 const newVirtualStart = virtualRows.value[0]?.start || 0;
+//                 const scrollOffset = newVirtualStart - currentVirtualStart;
 
+//                 // 设置滚动位置，保持相对位置不变
+//                 scrollElement.scrollTop = currentScrollTop + scrollOffset;
+//             }
+//         });
+//     }
+// };
+
+// 监听滚动事件
 onMounted(() => {
-    // 初始加载历史消息并滚动到底部
-    handleLoadHistory()
-})
-
-defineExpose({
-    addNewMsgs,
+    // 初始加载历史消息
+    handleLoadHistory();
+    atBottom = true
 });
+
+var forceScroll = true
+
+async function barScroll() {
+    // console.log(event)
+    // 判断是否到底部
+
+    var scroll = parentRef.value?.wrapRef;
+    if (!scroll) {
+        return;
+    }
+    var newAtBottom = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 1;
+    if (atBottom && !newAtBottom && forceScroll) {
+        scroll.scrollTo({
+            top: totalSize.value - scroll.clientHeight
+        })
+        forceScroll = false
+    }
+    atBottom = newAtBottom;
+    const scrollTop = scroll.scrollTop;
+    if (scrollTop <= 3) {
+        // 记录当前滚动位置和虚拟滚动状态
+        // const currentVirtualStart = virtualRows.value[0]?.start || 0;
+        // const currentScrollTop = scrollTop;
+
+        // 加载历史消息
+        await handleLoadHistory();
+
+        // // 加载完成后，调整滚动位置以保持视图稳定
+        // nextTick(() => {
+        //     if (scroll) {
+        //         // 计算新的虚拟滚动起始位置
+        //         const newVirtualStart = virtualRows.value[0]?.start || 0;
+        //         const scrollOffset = newVirtualStart - currentVirtualStart;
+
+        //         // 设置滚动位置，保持相对位置不变
+        //         scroll.scrollTop = currentScrollTop + scrollOffset;
+        //     }
+        // });
+    }
+}
+
 </script>
