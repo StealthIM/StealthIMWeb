@@ -196,15 +196,23 @@ async function handleLoadHistory() {
     const messages = await props.loadHistory(oldestMsgId.value);
     // console.log("xxxx", oldestMsgId.value, messages)
     if (messages.length > 0) {
-        // 获取老消息ID
         const oldestMsgId = messages[messages.length - 1].id;
         addNewMsgs(messages);
-        // setTimeout(() => {
-        // 找出 oldestMsgId 的 index
-        const index = fullMessages.value.findIndex(msg => msg.id === oldestMsgId);
-        // 调用虚拟滚动条滚动到元素
-        rowVirtualizer.value.scrollToIndex(index, { align: 'start' })
-        // }, 0)
+
+        // nextTick(() => {
+        //     if (scrollobj) {
+        //         var newScrollHeight = scrollobj.scrollHeight
+        //         console.log(oldScrollHeight, newScrollHeight)
+        //         scrollobj.scrollTop += newScrollHeight - oldScrollHeight
+        //     }
+        // })
+        // 获取老消息ID
+        setTimeout(() => {
+            // 找出 oldestMsgId 的 index
+            const index = fullMessages.value.findIndex(msg => msg.id === oldestMsgId);
+            // 调用虚拟滚动条滚动到元素
+            rowVirtualizer.value.scrollToIndex(index, { align: 'start' })
+        }, 0)
         // console.log("yyyy", fullMessages.value)
     } else {
         needLoad.value = false;
@@ -253,6 +261,7 @@ onMounted(() => {
 });
 
 var forceScroll = true
+var loadTimeout = false
 
 async function barScroll() {
     // console.log(event)
@@ -268,29 +277,34 @@ async function barScroll() {
             top: totalSize.value - scroll.clientHeight
         })
         forceScroll = false
+        setTimeout(() => {
+            loadTimeout = true
+        }, 100)
+    } else if (!forceScroll && loadTimeout) {
+        const scrollTop = scroll.scrollTop;
+        if (scrollTop <= 3 && scroll.scrollHeight >= scroll.clientHeight) {
+            //     // 记录当前滚动位置和虚拟滚动状态
+            const currentVirtualStart = virtualRows.value[0]?.start || 0;
+            const currentScrollTop = scrollTop;
+            console.log(currentVirtualStart, currentScrollTop)
+
+            //     // 加载历史消息
+            handleLoadHistory();
+
+            //     // // 加载完成后，调整滚动位置以保持视图稳定
+            //     // nextTick(() => {
+            //     //     if (scroll) {
+            //     //         // 计算新的虚拟滚动起始位置
+            //     //         const newVirtualStart = virtualRows.value[0]?.start || 0;
+            //     //         const scrollOffset = newVirtualStart - currentVirtualStart;
+
+            //     //         // 设置滚动位置，保持相对位置不变
+            //     //         scroll.scrollTop = currentScrollTop + scrollOffset;
+            //     //     }
+            //     // });
+        }
     }
     atBottom = newAtBottom;
-    const scrollTop = scroll.scrollTop;
-    if (scrollTop <= 3) {
-        // 记录当前滚动位置和虚拟滚动状态
-        // const currentVirtualStart = virtualRows.value[0]?.start || 0;
-        // const currentScrollTop = scrollTop;
-
-        // 加载历史消息
-        await handleLoadHistory();
-
-        // // 加载完成后，调整滚动位置以保持视图稳定
-        // nextTick(() => {
-        //     if (scroll) {
-        //         // 计算新的虚拟滚动起始位置
-        //         const newVirtualStart = virtualRows.value[0]?.start || 0;
-        //         const scrollOffset = newVirtualStart - currentVirtualStart;
-
-        //         // 设置滚动位置，保持相对位置不变
-        //         scroll.scrollTop = currentScrollTop + scrollOffset;
-        //     }
-        // });
-    }
 }
 
 </script>

@@ -1,5 +1,5 @@
 <template>
-    <div class="chat-message" :class="{ 'is-self': isSelf }" ref="messageRef">
+    <div class="chat-message" :class="{ 'is-self': isSelf, 'loading': isLoading }" ref="messageRef">
         <div class="avatar-container">
             <el-avatar :style="{ backgroundColor: avatarColor }">
                 {{ nickname.charAt(0).toUpperCase() }}
@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue';
 import MarkdownIt from 'markdown-it';
 import { getNickname, getSize } from "./getDataCache";
 import { Document } from '@element-plus/icons-vue';
@@ -41,6 +41,8 @@ import { useDark } from '@vueuse/core'; // 引入 useDark
 
 const avatarColor = ref('var(--el-color-primary)');
 const isDark = useDark(); // 从 vueuse 读取是否是暗模式
+
+const isLoading = ref(true) // 防抖
 
 async function calcAvatarColor(username) {
     var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(username + "3"))
@@ -90,6 +92,10 @@ const messageRef = ref(null);
 // 因为它能捕捉到所有引起尺寸变化的因素（如图片加载、字体变化等）。
 onMounted(() => {
     if (!messageRef.value) return;
+
+    nextTick(() => {
+        isLoading.value = false
+    })
 
     const resizeObserver = new ResizeObserver(() => {
         // 当组件的尺寸发生变化时，发出新的高度
@@ -316,5 +322,10 @@ const formattedTimestamp = computed(() => {
 
 .message-space {
     height: 16px;
+}
+
+.loading {
+    height: 80px !important;
+    max-height: 80px !important;
 }
 </style>
