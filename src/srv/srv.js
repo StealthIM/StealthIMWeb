@@ -9,6 +9,7 @@ var initmemory = ""
 var inited = false
 
 export async function init(host) {
+    console.log("db init start")
     if (initmemory == host) return
     if (initmemory != "") {
         // 重载页面
@@ -17,7 +18,9 @@ export async function init(host) {
     }
     initmemory = host
     inited = false
+    console.log("db init stim")
     await stim.init(host, "", "stim-%", "zh-cn")
+    console.log("db init end")
     inited = true
 }
 export function changeLang() {

@@ -51,7 +51,7 @@
                             </el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('groupManage.table.actions')" width="220" v-if="showManagerFunc">
+                    <el-table-column :label="$t('groupManage.table.actions')" width="220">
                         <template #default="scope">
                             <el-button size="small" type="primary"
                                 @click="handleUpdateMemberRole(scope.row.name, scope.row.type === 1 ? 0 : 1)"
@@ -62,7 +62,8 @@
                             <el-button size="small" type="danger" @click="handleRemoveMember(scope.row.name)"
                                 v-if="(showManagerFunc && scope.row.type !== 2) || scope.row.name === props.username"
                                 :loading="usrLoading">
-                                {{ $t('groupManage.table.removeMember') }}
+                                {{ scope.row.name === props.username ? $t('groupManage.table.removeMyself') :
+                                    $t('groupManage.table.removeMember') }}
                             </el-button>
                         </template>
                     </el-table-column>

@@ -105,6 +105,7 @@
     "groupManage.table.setAsMember": "Set as Member",
     "groupManage.table.setAsAdmin": "Set as Manager",
     "groupManage.table.removeMember": "Remove Member",
+    "groupManage.table.removeMyself": "Leave Group",
     "groupManage.inviteDialog.title": "Invite New Member",
     "groupManage.inviteDialog.placeholder": "Please enter the username to invite",
     "groupManage.inviteDialog.cancel": "Cancel",
